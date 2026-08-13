@@ -1,15 +1,11 @@
-# 🧪 LabSpindle 3.0
+# LabSpindle 3.0
 
 > **Local-first academic project management for researchers.**
 > Your data belongs to you. No cloud. No subscription. No data mining.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built with Tauri](https://img.shields.io/badge/Built%20with-Tauri-24C8D8?logo=tauri)](https://tauri.app)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
-
 ---
 
-## 📸 What It Looks Like
+## What It Looks Like
 
 LabSpindle features a clean, app-like interface with a collapsible sidebar, 5 color themes, and intuitive layouts for every workflow.
 
@@ -23,9 +19,9 @@ LabSpindle features a clean, app-like interface with a collapsible sidebar, 5 co
 
 ---
 
-## ✨ Features
+## Features
 
-### 📊 Project Management
+### Project Management
 - **Kanban board** with 6 stages: Idea → Preparation → Active → Review → Revision → Done
 - **Drag-and-drop** cards between stages
 - **Priority levels**: Low, Medium, High
@@ -33,34 +29,34 @@ LabSpindle features a clean, app-like interface with a collapsible sidebar, 5 co
 - **Project parts** checklist (Grant, Experiment, Data Analysis, Manuscript, Presentation, Other)
 - **Notes** with print/export to PDF
 
-### 📚 Literature Management
+### Literature Management
 - **DOI lookup**: Auto-fetches title, authors, journal, year, and **abstract**
 - **Multi-source abstract resolution**: CrossRef + Semantic Scholar fallback
 - **PDF download**: Opens open-access PDFs directly from Unpaywall
 - **Zotero import**: Connect to your local Zotero library
 - **Reading notes** per paper
 
-### 🧪 Protocol Editor
+### Protocol Editor
 - **Large split-view Markdown editor** — write on the left, preview on the right
 - **Toolbar**: Bold, italic, headings, lists, tables, code blocks
 - **Export**: Download as HTML or print to PDF
 - **Step checklist**: Track progress through experimental steps
 
-### 📅 Meetings & Planner
+### Meetings & Planner
 - **Meeting scheduler** with agenda and action items
 - **Time-block planner** for deep work, writing, meetings, admin
 
-### 🎯 Career Goals
+### Career Goals
 - **Skill goals** with target dates
 - **Output tracking**
 
-### ⚙️ Customization
+### Customization
 - **5 themes**: Light, Dark, Sepia, Midnight, Forest
 - **2 languages**: English & 中文
 - **Collapsible sidebar** — icon-only mode for maximum workspace
 - **AI assistant** integration: OpenAI, Claude, Ollama, Kimi, Tongyi, DeepSeek, Zhipu, ERNIE, Spark
 
-### 🔒 Data Privacy
+### Data Privacy
 - **100% local storage** — SQLite database runs in your browser via sql.js
 - **No account required** — no login, no cloud sync
 - **Export/Import** `.db` backups anytime from Settings
@@ -68,7 +64,7 @@ LabSpindle features a clean, app-like interface with a collapsible sidebar, 5 co
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Option 1: Desktop App (Recommended)
 
@@ -91,7 +87,7 @@ Then open `http://localhost:1420` in your browser.
 
 ---
 
-## 🛠️ Build from Source
+## Build from Source
 
 ### Prerequisites
 
@@ -130,7 +126,7 @@ Output:
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 labspindle/
@@ -150,18 +146,7 @@ labspindle/
 
 ---
 
-## 🧬 Tech Stack
-
-- **Frontend**: React 18 + TypeScript + Vite
-- **Styling**: Tailwind CSS + CSS custom properties (themes)
-- **State**: Zustand
-- **Database**: sql.js (SQLite in WebAssembly)
-- **Desktop**: Tauri v2 (Rust)
-- **No backend server required** — everything runs locally
-
----
-
-## 💾 Data & Backup
+## Data & Backup
 
 Your data is stored in your browser's `localStorage` as a SQLite binary blob. To backup:
 
@@ -176,7 +161,7 @@ To restore:
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 We welcome contributions from researchers and developers!
 
@@ -199,33 +184,3 @@ We welcome contributions from researchers and developers!
 - [ ] Mobile responsiveness improvements
 
 ---
-
-## 📄 License
-
-[MIT](LICENSE) — Free to use, modify, and distribute.
-
-Built for researchers, by researchers. 🔬
-
----
-
-## 🙏 Acknowledgments
-
-- [CrossRef](https://www.crossref.org/) — DOI metadata
-- [Semantic Scholar](https://www.semanticscholar.org/) — Abstracts
-- [Unpaywall](https://unpaywall.org/) — Open-access PDF discovery
-- [Tauri](https://tauri.app/) — Desktop app framework
-- [sql.js](https://sql.js.org/) — SQLite in the browser
-
----
-
-## 📬 Contact
-
-- **Issues & Bugs**: [GitHub Issues](../../issues)
-- **Feature Requests**: [GitHub Discussions](../../discussions)
-- **Email**: your-email@example.com
-
----
-
-<p align="center">
-  <strong>Star ⭐ this repo if you find it useful for your research!</strong>
-</p>
