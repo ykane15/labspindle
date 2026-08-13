@@ -1,0 +1,14 @@
+/Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/deps/thiserror-47974d5d32bf084e.d: /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/lib.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/aserror.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/display.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/var.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/private.rs /Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/build/thiserror-a5a0c4b549cefd5e/out/private.rs
+
+/Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/deps/libthiserror-47974d5d32bf084e.rlib: /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/lib.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/aserror.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/display.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/var.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/private.rs /Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/build/thiserror-a5a0c4b549cefd5e/out/private.rs
+
+/Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/deps/libthiserror-47974d5d32bf084e.rmeta: /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/lib.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/aserror.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/display.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/var.rs /Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/private.rs /Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/build/thiserror-a5a0c4b549cefd5e/out/private.rs
+
+/Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/lib.rs:
+/Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/aserror.rs:
+/Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/display.rs:
+/Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/var.rs:
+/Users/ykane/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.20/src/private.rs:
+/Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/build/thiserror-a5a0c4b549cefd5e/out/private.rs:
+
+# env-dep:OUT_DIR=/Volumes/disk2/labspindle/LabSpindle-Complete/labspindle/src-tauri/target/release/build/thiserror-a5a0c4b549cefd5e/out
