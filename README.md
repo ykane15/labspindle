@@ -13,8 +13,8 @@ LabSpindle features a clean, app-like interface with a collapsible sidebar, 5 co
 |-----------|-----------------|------------|
 | Stats, deadlines, upcoming events | 2×3 grid, drag-and-drop stages | DOI auto-fetch, abstract, PDF download |
 
-| Protocol Editor | Settings |
-|-----------------|----------|
+| Protocol Editor |
+|-----------------|
 | Split-view Markdown editor with live preview | 5 themes, AI config, data export |
 
 ---
