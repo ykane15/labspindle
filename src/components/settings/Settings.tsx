@@ -267,14 +267,14 @@ export function Settings() {
         <div className="card p-5">
           <div className="flex items-center gap-3 mb-2">
             <SettingsIcon className="w-5 h-5 text-spindle-600" />
-            <h3 className="font-bold text-ink-900">LabSpindle 3.0</h3>
+            <h3 className="font-bold text-ink-900">LabSpindle 1.0</h3>
           </div>
           <p className="text-sm text-ink-500">
             {lang === 'zh'
               ? '本地优先的学术研究项目管理工具。您的数据完全属于您。'
               : 'Local-first academic research project management. Your data belongs to you.'}
           </p>
-          <p className="text-xs text-ink-400 mt-2">MIT License · github.com/labspindle</p>
+          <p className="text-xs text-ink-400 mt-2">MIT License · github.com/ykane15/labspindle</p>
         </div>
       </div>
     </div>

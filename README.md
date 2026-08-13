@@ -1,83 +1,88 @@
-# LabSpindle 3.0
+# LabSpindle
 
-> **Local-first academic project management for researchers.**
-> Your data belongs to you. No cloud. No subscription. No data mining.
+**Local-first academic project management for researchers.**
 
----
-
-## What It Looks Like
-
-LabSpindle features a clean, app-like interface with a collapsible sidebar, 5 color themes, and intuitive layouts for every workflow.
-
-| Dashboard | Projects Kanban | Literature |
-|-----------|-----------------|------------|
-| Stats, deadlines, upcoming events | 2×3 grid, drag-and-drop stages | DOI auto-fetch, abstract, PDF download |
-
-| Protocol Editor |
-|-----------------|
-| Split-view Markdown editor with live preview | 5 themes, AI config, data export |
+Your data stays on your computer. No cloud account. No subscription. No data mining.
 
 ---
 
-## Features
+## Download & Install
 
-### Project Management
-- **Kanban board** with 6 stages: Idea → Preparation → Active → Review → Revision → Done
-- **Drag-and-drop** cards between stages
-- **Priority levels**: Low, Medium, High
-- **Deadline tracking** with countdown badges
-- **Project parts** checklist (Grant, Experiment, Data Analysis, Manuscript, Presentation, Other)
-- **Notes** with print/export to PDF
+### macOS (Recommended)
 
-### Literature Management
-- **DOI lookup**: Auto-fetches title, authors, journal, year, and **abstract**
-- **Multi-source abstract resolution**: CrossRef + Semantic Scholar fallback
-- **PDF download**: Opens open-access PDFs directly from Unpaywall
-- **Zotero import**: Connect to your local Zotero library
-- **Reading notes** per paper
+> **Pre-built DMG:** Check the [Releases](../../releases) page. Download the `.dmg`, open it, and drag `LabSpindle.app` into your Applications folder.
+>
+> If no release is available yet, build from source below.
 
-### Protocol Editor
-- **Large split-view Markdown editor** — write on the left, preview on the right
-- **Toolbar**: Bold, italic, headings, lists, tables, code blocks
-- **Export**: Download as HTML or print to PDF
-- **Step checklist**: Track progress through experimental steps
+**Build from source — Terminal:**
 
-### Meetings & Planner
-- **Meeting scheduler** with agenda and action items
-- **Time-block planner** for deep work, writing, meetings, admin
+1. Make sure you have **Node.js** and **Rust** installed:
+   ```bash
+   node --version    # should be 18 or higher
+   cargo --version   # should be 1.75 or higher
+   ```
 
-### Career Goals
-- **Skill goals** with target dates
-- **Output tracking**
+2. Clone the repository and build:
+   ```bash
+   git clone https://github.com/ykane15/labspindle.git
+   cd labspindle
+   npm install
+   cargo tauri build
+   ```
 
-### Customization
-- **5 themes**: Light, Dark, Sepia, Midnight, Forest
-- **2 languages**: English & 中文
-- **Collapsible sidebar** — icon-only mode for maximum workspace
-- **AI assistant** integration: OpenAI, Claude, Ollama, Kimi, Tongyi, DeepSeek, Zhipu, ERNIE, Spark
+3. The app will be built at:
+   ```
+   src-tauri/target/release/bundle/macos/LabSpindle.app
+   ```
 
-### Data Privacy
-- **100% local storage** — SQLite database runs in your browser via sql.js
-- **No account required** — no login, no cloud sync
-- **Export/Import** `.db` backups anytime from Settings
-- **File System Access API** — optionally save to a `.labspindle` file on disk
+4. Drag `LabSpindle.app` into your **Applications** folder.
 
----
+**Build from source — GitHub Desktop (alternative):**
 
-## Quick Start
+If you prefer a visual interface over Terminal:
 
-### Option 1: Desktop App (Recommended)
+1. Download [GitHub Desktop](https://desktop.github.com/)
+2. File → Clone Repository → URL tab
+3. Paste: `https://github.com/ykane15/labspindle.git`
+4. Choose a local path, click **Clone**
+5. Open Terminal, navigate to the cloned folder:
+   ```bash
+   cd /path/to/labspindle
+   npm install
+   cargo tauri build
+   ```
 
-1. Download `LabSpindle.app` (macOS) from the [Releases](../../releases) page
-2. Drag it to your **Applications** folder
-3. Open it — your data stays on your machine
+> **Note:** Pre-built releases are not available yet. You need to build the app from source (see below), or ask the maintainer for a `.dmg` file.
 
-> **Windows & Linux**: Build from source (see below) or request a build via Issues.
+**To build on your Mac:**
 
-### Option 2: Browser (No Install)
+1. Make sure you have **Node.js** and **Rust** installed:
+   ```bash
+   node --version    # should be 18 or higher
+   cargo --version   # should be 1.75 or higher
+   ```
+
+2. Clone the repository and build:
+   ```bash
+   git clone https://github.com/ykane15/labspindle.git
+   cd labspindle
+   npm install
+   cargo tauri build
+   ```
+
+3. The app will be built at:
+   ```
+   src-tauri/target/release/bundle/macos/LabSpindle.app
+   ```
+
+4. Drag `LabSpindle.app` into your **Applications** folder.
+
+### Use in Browser (No Install)
+
+If you only want to try it without installing:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/labspindle.git
+git clone https://github.com/ykane15/labspindle.git
 cd labspindle
 npm install
 npm run dev
@@ -85,102 +90,96 @@ npm run dev
 
 Then open `http://localhost:1420` in your browser.
 
----
+> **Warning:** Browser mode stores data in localStorage. Clear your browser data and you lose everything. For real work, use the desktop app and save to a `.labspindle` file.
 
-## Build from Source
+### Windows
 
-### Prerequisites
+Not tested yet. The build system (Tauri) supports Windows, but no pre-built installer exists. If you have a Windows PC, follow the same build steps above and run `cargo tauri build`.
 
-| Tool | Version | Check Command |
-|------|---------|---------------|
-| Node.js | ≥ 18 | `node --version` |
-| npm | ≥ 9 | `npm --version` |
-| Rust | ≥ 1.75 | `cargo --version` |
+### Linux
 
-### Web App Only
+Same as Windows — supported by Tauri but not tested. Build from source.
 
-```bash
-# Install dependencies
-npm install
+### iPhone / Android
 
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-```
-
-### Desktop App (macOS .app)
-
-```bash
-# Install Tauri CLI (one-time)
-cargo install tauri-cli --version "^2.0.0"
-
-# Build the desktop app
-cargo tauri build
-```
-
-Output:
-- `src-tauri/target/release/bundle/macos/LabSpindle.app`
-- `src-tauri/target/release/bundle/dmg/LabSpindle_3.0.0_aarch64.dmg`
+Not supported. The interface is designed for desktop screens.
 
 ---
 
-## Project Structure
+## What It Does
 
-```
-labspindle/
-├── src/
-│   ├── components/          # Page components (Dashboard, Projects, etc.)
-│   ├── db/                  # SQLite database layer (sql.js)
-│   ├── lib/                 # Utilities & Markdown renderer
-│   ├── plugins/             # AI, DOI lookup, PDF, Zotero
-│   ├── stores/              # Zustand state management
-│   ├── types/               # TypeScript type definitions
-│   ├── App.tsx              # Main app with routing & themes
-│   └── main.tsx             # Entry point
-├── src-tauri/               # Rust desktop wrapper (Tauri)
-├── BUILD_GUIDE.md           # Detailed build instructions
-└── README.md                # This file
-```
+### Project Management
+- Kanban board with 6 stages: Idea, Preparation, Active, Review, Revision, Done
+- Drag-and-drop cards between stages
+- Priority levels and deadline tracking with countdown badges
+- Checklist for project parts (Grant, Experiment, Data Analysis, Manuscript, etc.)
+
+### Literature Management
+- Search papers by DOI — auto-fetches title, authors, journal, year, and abstract
+- PDF download for open-access papers
+- Reading notes per paper
+
+### Protocol Editor
+- Split-view Markdown editor (write on left, preview on right)
+- Toolbar with formatting options
+- Export as HTML or print to PDF
+- Step checklist for tracking experimental progress
+
+### Meetings & Planner
+- Meeting scheduler with agenda and action items
+- Time-block planner for deep work, writing, meetings, admin
+
+### Career Goals
+- Skill goals with target dates
+- Output tracking
 
 ---
 
-## Data & Backup
+## Data Storage & Backup
 
-Your data is stored in your browser's `localStorage` as a SQLite binary blob. To backup:
+**Desktop app:**
+- Save your work to a `.labspindle` file anywhere on your computer
+- Auto-save option writes changes to disk automatically
+- Native macOS menu bar: File, Edit, View, Help
 
+**Backup:**
 1. Open **Settings** → **Data Management**
 2. Click **Export Backup** — saves a `.db` file
-3. Store it somewhere safe (Dropbox, USB drive, etc.)
+3. Store it somewhere safe
 
-To restore:
+**Restore:**
 1. Open **Settings** → **Data Management**
 2. Click **Import Backup** — select your `.db` file
 3. The app reloads with your data restored
 
 ---
 
-## Contributing
+## Customization
 
-We welcome contributions from researchers and developers!
-
-### How to Contribute
-
-1. **Fork** this repository
-2. **Clone** your fork: `git clone https://github.com/YOUR_USERNAME/labspindle.git`
-3. **Create a branch**: `git checkout -b feature/my-feature`
-4. **Make changes** and test with `npm run dev`
-5. **Commit**: `git commit -m "Add: my feature"`
-6. **Push**: `git push origin feature/my-feature`
-7. **Open a Pull Request**
-
-### Ideas for Contributions
-- [ ] Windows / Linux build testing
-- [ ] Additional academic APIs (Europe PMC, PubMed)
-- [ ] Citation management (BibTeX export)
-- [ ] Calendar integration (ICS export)
-- [ ] Additional themes
-- [ ] Mobile responsiveness improvements
+- **5 themes**: Light, Dark, Sepia, Midnight, Forest
+- **2 languages**: English & Chinese
+- **Collapsible sidebar** — icon-only mode for more workspace
+- **AI assistant** integration: OpenAI, Claude, Ollama, Kimi, Tongyi, DeepSeek, Zhipu, ERNIE, Spark
 
 ---
+
+## Contributing
+
+1. Fork this repository
+2. Clone your fork
+3. Create a branch: `git checkout -b feature/my-feature`
+4. Make changes and test with `npm run dev`
+5. Commit and push
+6. Open a Pull Request
+
+Ideas for contributions:
+- Windows / Linux build testing
+- Additional academic APIs (Europe PMC, PubMed)
+- Citation management (BibTeX export)
+- Calendar integration (ICS export)
+
+---
+
+## License
+
+MIT — Free to use, modify, and distribute.

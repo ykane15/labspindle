@@ -1,10 +1,10 @@
 [package]
 name = "labspindle"
-version = "3.0.0"
+version = "1.0.0"
 description = "Local-first academic project management for researchers"
 authors = ["LabSpindle Contributors"]
 license = "MIT"
-repository = "https://github.com/yourusername/labspindle"
+repository = "https://github.com/ykane15/labspindle"
 edition = "2021"
 rust-version = "1.75"
 

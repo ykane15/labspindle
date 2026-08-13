@@ -38,21 +38,6 @@ function App() {
   }, [init]);
 
   useEffect(() => {
-    init()
-      .then(() => {
-        const hasData = localStorage.getItem('labspindle_db');
-        const hasFile = localStorage.getItem('labspindle_file_name');
-        if (!hasData && !hasFile) {
-          setShowWelcome(true);
-        }
-      })
-      .catch((err: any) => {
-        console.error('Init failed:', err);
-        setError(err?.message || String(err));
-      });
-  }, [init]);
-
-  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
@@ -89,13 +74,13 @@ function App() {
               document.body.style.zoom = '1';
               break;
             case 'help-about':
-              alert('LabSpindle v3.0.0\nLocal-first academic project management');
+              alert('LabSpindle v1.0.0\nLocal-first academic project management');
               break;
             case 'help-docs':
-              window.open('https://github.com/ykane/labspindle', '_blank');
+              window.open('https://github.com/ykane15/labspindle', '_blank');
               break;
             case 'help-issue':
-              window.open('https://github.com/ykane/labspindle/issues', '_blank');
+              window.open('https://github.com/ykane15/labspindle/issues', '_blank');
               break;
           }
         });
@@ -155,16 +140,7 @@ function App() {
             <FlaskConical className="w-8 h-8 text-spindle-600" />
           </div>
           <h1 className="text-2xl font-bold text-ink-900 mb-2">LabSpindle</h1>
-          <p className="text-sm text-ink-500 mb-2">Local-first academic project management.<br />Your data belongs to you.</p>
-
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-5 text-left">
-            <p className="text-xs text-amber-800 font-medium mb-1">{lang === 'zh' ? '数据存储说明' : 'Where is my data stored?'}</p>
-            <ul className="text-[11px] text-amber-700 space-y-1 list-disc list-inside">
-              <li>{lang === 'zh' ? '选项 1：保存为 .labspindle 文件到您的电脑（推荐）' : 'Option 1: Save as .labspindle file on your computer (recommended)'}</li>
-              <li>{lang === 'zh' ? '选项 2：使用浏览器本地存储（数据在浏览器内，清除浏览器数据会丢失）' : 'Option 2: Use browser local storage (inside browser; clearing browser data will erase it)'}</li>
-              <li>{lang === 'zh' ? '导出备份：Settings → Data Management 可随时导出 .db 文件' : 'Export backup: Settings → Data Management to export .db file anytime'}</li>
-            </ul>
-          </div>
+          <p className="text-sm text-ink-500 mb-6">Local-first academic project management.<br />Your data belongs to you.</p>
 
           <div className="space-y-3">
             <button onClick={handleNewFile} className="w-full btn-primary justify-center py-3">
@@ -176,7 +152,7 @@ function App() {
               {lang === 'zh' ? '打开已有文件' : 'Open Existing File'}
             </button>
             <button onClick={handleSkip} className="w-full btn-ghost justify-center py-3 text-sm">
-              {lang === 'zh' ? '暂不保存文件（使用浏览器存储）' : 'Start Without File (Browser Storage)'}
+              {lang === 'zh' ? '暂不保存（浏览器存储）' : 'Start Without Saving'}
             </button>
           </div>
 
