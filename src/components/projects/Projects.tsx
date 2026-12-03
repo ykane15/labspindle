@@ -2,30 +2,52 @@ import { useState } from 'react';
 import { useStore } from '@/stores';
 import { STAGES, PART_KINDS, type Project } from '@/types';
 import { uid, countdownBadge } from '@/lib/utils';
-import { Plus, X, Trash2, Printer } from 'lucide-react';
+import { Plus, X, Trash2, Printer, FolderKanban, Target, Brain } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { getActiveAIProvider } from '@/lib/ai/storage';
 
 const STAGE_BG: Record<string, string> = {
-  idea: 'bg-slate-50',
-  prep: 'bg-blue-50/60',
-  active: 'bg-emerald-50/60',
-  review: 'bg-amber-50/60',
-  revision: 'bg-orange-50/60',
-  done: 'bg-slate-100/60',
+  idea: 'bg-ink-50/60',
+  prep: 'bg-sky-50/40',
+  active: 'bg-emerald-50/40',
+  review: 'bg-amber-50/40',
+  revision: 'bg-orange-50/40',
+  done: 'bg-ink-100/40',
 };
 
 const PRIORITY_DOT: Record<string, string> = {
-  Low: 'bg-slate-300',
+  Low: 'bg-ink-300',
   Medium: 'bg-amber-400',
-  High: 'bg-red-400',
+  High: 'bg-rose-400',
 };
 
 export function Projects() {
+  const navigate = useNavigate();
   const projects = useStore((s) => s.projects);
   const addProject = useStore((s) => s.addProject);
   const updateProject = useStore((s) => s.updateProject);
   const deleteProject = useStore((s) => s.deleteProject);
   const settings = useStore((s) => s.settings);
   const lang = settings.language;
+
+  /** Attach a project to the AI chat (no auto prompt). */
+  const askAIAboutProject = (p: Project, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const partsText = p.parts.map((x) => `- [${x.done ? 'x' : ' '}] ${(x as any).title || (x as any).text || ''}`).join('\n');
+    navigate('/ai', {
+      state: {
+        attach: {
+          title: p.title,
+          meta: lang === 'zh'
+            ? `项目：${p.title}（阶段：${p.stage}，优先级：${p.priority}${p.deadline ? `，截止：${p.deadline}` : ''}）`
+            : `Project: ${p.title} (stage: ${p.stage}, priority: ${p.priority}${p.deadline ? `, deadline: ${p.deadline}` : ''})`,
+          text: `${p.notes || ''}${partsText ? `\n\n${lang === 'zh' ? '子任务：' : 'Parts:'}\n${partsText}` : ''}`.trim(),
+          usedPdf: true,
+          kind: 'project',
+        },
+      },
+    });
+  };
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
@@ -47,105 +69,138 @@ export function Projects() {
   };
 
   return (
-    <div>
+    <div className="fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between mb-6 gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-            {lang === 'zh' ? '项目' : 'Projects'}
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="section-title">{lang === 'zh' ? '项目' : 'Projects'}</h2>
+          <p className="section-subtitle">
             {lang === 'zh' ? '拖拽切换阶段，点击卡片查看详情' : 'Drag to change stage. Click card for details.'}
           </p>
         </div>
-        <button onClick={() => openForm()} className="btn-primary">
+        <button onClick={() => openForm()} className="btn-primary shrink-0">
           <Plus className="w-4 h-4" />
           {lang === 'zh' ? '新项目' : 'New'}
         </button>
       </div>
 
-      {/* 2x3 Kanban Grid */}
-      <div className="grid grid-cols-3 gap-px bg-slate-200 rounded-xl overflow-hidden border border-slate-200">
-        {STAGES.map((st) => {
-          const list = projects.filter((p) => p.stage === st.id);
-          const isDragOver = dragOverStage === st.id;
-          return (
-            <div
-              key={st.id}
-              onDragOver={(e) => { e.preventDefault(); setDragOverStage(st.id); }}
-              onDragLeave={() => setDragOverStage(null)}
-              onDrop={(e) => handleDrop(e, st.id)}
-              className={`${STAGE_BG[st.id]} min-h-[280px] flex flex-col transition-colors ${isDragOver ? 'ring-2 ring-spindle-400 ring-inset' : ''}`}
-            >
-              {/* Column Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/60">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: st.color }} />
-                  <span className="text-[13px] font-semibold text-slate-700">{st.label}</span>
+      {projects.length === 0 ? (
+        <div className="empty-state max-w-xl mx-auto">
+          <div className="empty-state-icon">
+            <Target className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-semibold text-ink-900 mb-2">
+            {lang === 'zh' ? '还没有项目' : 'No projects yet'}
+          </h3>
+          <p className="text-sm text-ink-500 mb-5 max-w-sm mx-auto">
+            {lang === 'zh'
+              ? '创建第一个研究项目，开始追踪进度、截止日期和组成部分。'
+              : 'Create your first research project to track progress, deadlines, and parts.'}
+          </p>
+          <button onClick={() => openForm()} className="btn-primary">
+            <Plus className="w-4 h-4" />
+            {lang === 'zh' ? '创建第一个项目' : 'Create first project'}
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-[var(--border-color)] rounded-[var(--radius-lg)] overflow-hidden border border-[var(--border-color)]">
+          {STAGES.map((st) => {
+            const list = projects.filter((p) => p.stage === st.id);
+            const isDragOver = dragOverStage === st.id;
+            return (
+              <div
+                key={st.id}
+                onDragOver={(e) => { e.preventDefault(); setDragOverStage(st.id); }}
+                onDragLeave={() => setDragOverStage(null)}
+                onDrop={(e) => handleDrop(e, st.id)}
+                className={`${STAGE_BG[st.id]} min-h-[300px] flex flex-col transition-colors duration-200 ${isDragOver ? 'ring-2 ring-spindle-400 ring-inset' : ''}`}
+              >
+                {/* Column Header */}
+                <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-color)]/60">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: st.color }} />
+                    <span className="text-[13px] font-semibold text-ink-700">{st.label}</span>
+                  </div>
+                  <span className="text-[11px] font-medium text-ink-400 tabular-nums bg-ink-100/50 px-1.5 py-0.5 rounded">{list.length}</span>
                 </div>
-                <span className="text-[11px] font-medium text-slate-400 tabular-nums">{list.length}</span>
-              </div>
 
-              {/* Cards */}
-              <div className="flex-1 p-2 space-y-1">
-                {list.map((p) => {
-                  const partsDone = p.parts.filter((x) => x.done).length;
-                  const totalParts = p.parts.length;
-                  const isHovered = hoveredId === p.id;
-                  const badge = countdownBadge(p.deadline);
-                  return (
-                    <div
-                      key={p.id}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('text/plain', String(p.id));
-                      }}
-                      onMouseEnter={() => setHoveredId(p.id)}
-                      onMouseLeave={() => setHoveredId(null)}
-                      onClick={() => openForm(p)}
-                      className={`group relative px-3 py-2 rounded-md cursor-pointer transition-all ${
-                        isHovered ? 'bg-white shadow-sm' : 'bg-transparent hover:bg-white/50'
-                      }`}
-                    >
-                      {/* Title */}
-                      <p className="text-[13px] font-medium text-slate-800 leading-snug">
-                        {p.title}
-                      </p>
+                {/* Cards */}
+                <div className="flex-1 p-2.5 space-y-2">
+                  {list.map((p) => {
+                    const partsDone = p.parts.filter((x) => x.done).length;
+                    const totalParts = p.parts.length;
+                    const isHovered = hoveredId === p.id;
+                    const badge = countdownBadge(p.deadline);
+                    return (
+                      <div
+                        key={p.id}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', String(p.id));
+                        }}
+                        onMouseEnter={() => setHoveredId(p.id)}
+                        onMouseLeave={() => setHoveredId(null)}
+                        onClick={() => openForm(p)}
+                        className={`group relative px-3 py-2.5 rounded-[var(--radius-md)] cursor-pointer transition-all duration-200 border ${
+                          isHovered
+                            ? 'bg-[var(--bg-card)] shadow-md border-[var(--border-strong)] -translate-y-0.5'
+                            : 'bg-[var(--bg-card)]/60 border-transparent hover:bg-[var(--bg-card)] hover:shadow-sm'
+                        }`}
+                      >
+                        {/* Title */}
+                        <div className="flex items-start justify-between gap-1">
+                          <p className="text-[13px] font-medium text-ink-900 leading-snug flex-1">
+                            {p.title}
+                          </p>
+                          {getActiveAIProvider() && (
+                            <button
+                              onClick={(e) => askAIAboutProject(p, e)}
+                              className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -m-0.5 rounded hover:bg-[var(--bg-elevated)] text-ink-300 hover:text-spindle-600 shrink-0"
+                              title={lang === 'zh' ? '就该项目向 AI 提问' : 'Ask AI about this project'}
+                            >
+                              <Brain className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
 
-                      {/* Meta row */}
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className={`w-1.5 h-1.5 rounded-full ${PRIORITY_DOT[p.priority] || 'bg-slate-300'}`} />
-                        {p.deadline && badge.text && (
-                          <span className={`text-[10px] font-medium ${badge.cls.replace('bg-', 'text-').replace('50', '600').replace('100', '600')}`}>
-                            {badge.text}
-                          </span>
-                        )}
-                        {totalParts > 0 && (
-                          <span className="text-[10px] text-slate-400 ml-auto">
-                            {partsDone}/{totalParts}
-                          </span>
+                        {/* Meta row */}
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full ${PRIORITY_DOT[p.priority] || 'bg-ink-300'}`} />
+                          {p.deadline && badge.text && (
+                            <span className={`text-[10px] font-medium ${badge.cls.replace('bg-', 'text-').replace('50', '600').replace('100', '600')}`}>
+                              {badge.text}
+                            </span>
+                          )}
+                          {totalParts > 0 && (
+                            <span className="text-[10px] text-ink-400 ml-auto flex items-center gap-1">
+                              <FolderKanban className="w-3 h-3" />
+                              {partsDone}/{totalParts}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Hover-only detail */}
+                        {isHovered && p.notes && (
+                          <p className="text-[11px] text-ink-500 mt-2 line-clamp-2 leading-relaxed">
+                            {p.notes}
+                          </p>
                         )}
                       </div>
-
-                      {/* Hover-only detail */}
-                      {isHovered && p.notes && (
-                        <p className="text-[11px] text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
-                          {p.notes}
-                        </p>
-                      )}
+                    );
+                  })}
+                  {list.length === 0 && (
+                    <div className="text-center py-10">
+                      <p className="text-[12px] text-ink-300 font-medium">
+                        {lang === 'zh' ? '将项目拖到这里' : 'Drop projects here'}
+                      </p>
                     </div>
-                  );
-                })}
-                {list.length === 0 && (
-                  <div className="text-center py-8 text-[11px] text-slate-300 font-medium">
-                    {lang === 'zh' ? '空' : 'Empty'}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Project Form Modal */}
       {showForm && (
@@ -182,7 +237,7 @@ function ProjectForm({
   const [f, setF] = useState<Project>(
     initial || {
       id: 0, title: '', stage: 'idea', priority: 'Medium', start: '', deadline: '',
-      notes: '', parts: [], tags: [], doi: '', zoteroKey: '', collaborators: [],
+      notes: '', parts: [], tags: [], doi: '', collaborators: [],
       attachments: [], createdAt: '', updatedAt: '',
     }
   );
@@ -199,12 +254,12 @@ function ProjectForm({
     const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><title>${f.title}</title>
 <style>
-body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 24px;line-height:1.7;color:#1e293b}
-h1{font-size:26px;border-bottom:2px solid #0284c7;padding-bottom:8px}
-.meta{color:#64748b;font-size:13px;margin-bottom:20px}
+body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 24px;line-height:1.7;color:var(--text-primary)}
+h1{font-size:26px;border-bottom:2px solid var(--primary);padding-bottom:8px}
+.meta{color:var(--text-muted);font-size:13px;margin-bottom:20px}
 .parts{margin:16px 0;padding-left:20px}
 .parts li{margin:6px 0;font-size:13px}
-.notes{background:#f8fafc;padding:16px;border-radius:8px;margin:16px 0;white-space:pre-wrap;font-size:13px;line-height:1.6}
+.notes{background:var(--bg-elevated);padding:16px;border-radius:8px;margin:16px 0;white-space:pre-wrap;font-size:13px;line-height:1.6}
 .deadline{color:#b91c1c;font-weight:600}
 @media print{body{margin:0}}
 </style></head>
@@ -220,13 +275,13 @@ ${f.parts.length?`<h3>Project Parts</h3><ul class="parts">${f.parts.map(p=>`<li>
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/40" onClick={onClose} />
-      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+      <div className="absolute inset-0 bg-ink-950/50" onClick={onClose} />
+      <div className="relative bg-[var(--bg-card)] rounded-[var(--radius-lg)] shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 border border-[var(--border-color)]">
         <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-bold text-slate-900">
+          <h3 className="text-lg font-bold text-ink-900">
             {initial ? (lang === 'zh' ? '编辑项目' : 'Edit Project') : (lang === 'zh' ? '新建项目' : 'New Project')}
           </h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 p-1">
+          <button onClick={onClose} className="text-ink-400 hover:text-ink-700 p-1 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -262,7 +317,7 @@ ${f.parts.length?`<h3>Project Parts</h3><ul class="parts">${f.parts.map(p=>`<li>
           </div>
 
           <div className="flex items-center justify-between mb-2 mt-4">
-            <label className="text-sm font-semibold text-slate-700">{lang === 'zh' ? '组成部分' : 'Parts'}</label>
+            <label className="text-sm font-semibold text-ink-700">{lang === 'zh' ? '组成部分' : 'Parts'}</label>
             <button type="button" onClick={() => setF({ ...f, parts: [...f.parts, { id: uid(), kind: 'Experiment', text: '', done: false }] })} className="text-xs text-spindle-600 font-medium hover:underline">
               + {lang === 'zh' ? '添加' : 'Add'}
             </button>
@@ -275,7 +330,7 @@ ${f.parts.length?`<h3>Project Parts</h3><ul class="parts">${f.parts.map(p=>`<li>
                   {PART_KINDS.map((k) => <option key={k}>{k}</option>)}
                 </select>
                 <input className="input text-xs" value={x.text} onChange={(e) => setPart(x.id, 'text', e.target.value)} />
-                <button type="button" onClick={() => setF({ ...f, parts: f.parts.filter((y) => y.id !== x.id) })} className="text-slate-300 hover:text-red-500 shrink-0">
+                <button type="button" onClick={() => setF({ ...f, parts: f.parts.filter((y) => y.id !== x.id) })} className="text-ink-300 hover:text-red-500 shrink-0 transition-colors">
                   <X className="w-4 h-4" />
                 </button>
               </div>

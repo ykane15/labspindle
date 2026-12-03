@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "LabSpindle",
-  "version": "3.0.0",
-  "identifier": "com.labspindle.app",
+  "version": "1.0.0",
+  "identifier": "com.labspindle",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -35,10 +35,29 @@
           "windows": ["main"],
           "permissions": [
             "core:default",
+            "core:window:default",
+            "core:window:allow-create",
+            "core:window:allow-close",
+            "core:window:allow-show",
+            "core:window:allow-hide",
+            "core:window:allow-set-focus",
             "shell:allow-open",
+            {
+              "identifier": "shell:allow-spawn",
+              "allow": [{ "name": "/bin/zsh", "cmd": "/bin/zsh", "args": true }]
+            },
+            {
+              "identifier": "shell:allow-spawn",
+              "allow": [{ "name": "/usr/bin/script", "cmd": "/usr/bin/script", "args": true }]
+            },
+            {
+              "identifier": "shell:allow-execute",
+              "allow": [{ "name": "/bin/zsh", "cmd": "/bin/zsh", "args": true }]
+            },
+            "shell:allow-kill",
+            "shell:allow-stdin-write",
             "fs:allow-read-file",
             "fs:allow-write-file",
-            "fs:allow-read-dir",
             "fs:allow-copy-file",
             "fs:allow-remove",
             "fs:allow-rename",
@@ -46,7 +65,44 @@
             "fs:allow-create",
             "notification:default",
             "dialog:allow-open",
-            "dialog:allow-save"
+            "dialog:allow-save",
+            "http:default",
+            {
+              "identifier": "http:allow-fetch",
+              "allow": [{ "url": "https://**" }]
+            },
+            {
+              "identifier": "fs:allow-mkdir",
+              "allow": [{ "path": "$APPLOCALDATA/**" }, { "path": "$APPDATA/**" }]
+            },
+            {
+              "identifier": "fs:allow-read-file",
+              "allow": [{ "path": "**" }, { "path": "**/.*" }, { "path": "**/.*/**" }]
+            },
+            {
+              "identifier": "fs:allow-read-dir",
+              "allow": [{ "path": "**" }, { "path": "**/.*" }, { "path": "**/.*/**" }]
+            },
+            {
+              "identifier": "fs:allow-stat",
+              "allow": [{ "path": "**" }, { "path": "**/.*" }, { "path": "**/.*/**" }]
+            },
+            {
+              "identifier": "fs:allow-write-file",
+              "allow": [{ "path": "**" }, { "path": "**/.*" }, { "path": "**/.*/**" }]
+            },
+            {
+              "identifier": "fs:allow-write-text-file",
+              "allow": [{ "path": "**" }, { "path": "**/.*" }, { "path": "**/.*/**" }]
+            },
+            {
+              "identifier": "fs:allow-read-text-file",
+              "allow": [{ "path": "**" }, { "path": "**/.*" }, { "path": "**/.*/**" }]
+            },
+            {
+              "identifier": "fs:allow-exists",
+              "allow": [{ "path": "$APPLOCALDATA/**" }, { "path": "$APPDATA/**" }]
+            }
           ]
         }
       ]
@@ -61,6 +117,56 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["docx", "doc"],
+        "name": "Word Document",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "role": "Editor"
+      },
+      {
+        "ext": ["pptx", "ppt"],
+        "name": "PowerPoint Presentation",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "role": "Editor"
+      },
+      {
+        "ext": ["xlsx", "xls", "csv"],
+        "name": "Excel Spreadsheet",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "role": "Editor"
+      },
+      {
+        "ext": ["md", "markdown"],
+        "name": "Markdown Document",
+        "mimeType": "text/markdown",
+        "role": "Editor"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Plain Text",
+        "mimeType": "text/plain",
+        "role": "Editor"
+      },
+      {
+        "ext": ["py"],
+        "name": "Python Script",
+        "mimeType": "text/x-python",
+        "role": "Editor"
+      },
+      {
+        "ext": ["sh", "bash", "zsh", "r", "pl", "pm", "sql", "tex", "bib", "json", "jsonl", "xml", "sbml", "ini", "cfg", "conf", "properties", "reg", "bat", "cmd", "ps1", "psm1", "fa", "fasta", "fna", "faa", "ffn", "fsa", "fq", "fastq", "vcf", "bed", "gff", "gff3", "gtf", "gb", "gbk", "genbank", "embl", "nwk", "tree", "newick", "nex", "nxs", "phy", "phylip", "aln", "clustal", "maf", "axt", "pdb", "ent", "tsv", "tab", "gct", "gmt", "wig", "wiggle", "bedgraph", "bdg", "gaf", "log"],
+        "name": "Code / Data File",
+        "mimeType": "text/plain",
+        "role": "Editor"
+      },
+      {
+        "ext": ["labdoc"],
+        "name": "LabSpindle Document (legacy)",
+        "mimeType": "application/json",
+        "role": "Editor"
+      }
     ],
     "macOS": {
       "frameworks": [],

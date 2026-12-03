@@ -1,5 +1,5 @@
 // =====================================================================
-// LabSpindle 3.0 — Core Types
+// LabSpindle 1.0 — Core Types
 // =====================================================================
 
 export type Stage = 'idea' | 'prep' | 'active' | 'review' | 'revision' | 'done';
@@ -32,10 +32,8 @@ export interface Project {
   parts: ProjectPart[];
   createdAt: string;
   updatedAt: string;
-  // v3 additions
   tags?: string[];
   doi?: string;
-  zoteroKey?: string;
   collaborators?: string[];
   attachments?: Attachment[];
 }
@@ -92,8 +90,26 @@ export interface LiteratureNote {
   abstract: string;
   notes: string;
   tags: string[];
+  marked: boolean;
   projectId: number | null;
+  /** Absolute path to the attached PDF copy inside the app data dir. */
+  pdfPath: string | null;
   createdAt: string;
+}
+
+/** BoxOffice document formats. 'markdown' covers existing protocols.
+ *  'code' is the unified code/data editor; 'text' and 'python' are legacy
+ *  types kept so existing documents still open (rendered by CodeEditor). */
+export type DocType = 'markdown' | 'word' | 'text' | 'python' | 'code' | 'spreadsheet' | 'slides';
+
+/** Native on-disk document container format (.labdoc). */
+export interface LabDocFile {
+  version: number;
+  docType: DocType;
+  name: string;
+  content: string;
+  citationStyle?: string;
+  metadata?: Record<string, any>;
 }
 
 export interface Protocol {
@@ -104,24 +120,26 @@ export interface Protocol {
   category: string;
   tags: string[];
   projectId: number | null;
+  docType: DocType;
+  settings?: Record<string, any>;
+  filePath?: string | null;
   createdAt: string;
 }
 
 export interface AppSettings {
   language: 'en' | 'zh';
-  theme: 'light' | 'dark' | 'sepia' | 'midnight' | 'forest';
+  theme: 'light' | 'dark' | 'sepia' | 'midnight' | 'forest' | 'system';
   notifications: boolean;
   autoSync: boolean;
   autoBackup: boolean;
   backupInterval: number; // minutes
-  zoteroPort: number;
   aiProvider: 'openai' | 'claude' | 'ollama' | 'none';
   aiApiKey: string;
   aiModel: string;
   aiOllamaUrl: string;
 }
 
-export type ViewId = 'dashboard' | 'projects' | 'meetings' | 'career' | 'planner' | 'literature' | 'protocols' | 'settings';
+export type ViewId = 'dashboard' | 'projects' | 'schedule' | 'literature' | 'protocols' | 'settings';
 
 export const STAGES: { id: Stage; label: string; labelZh: string; color: string }[] = [
   { id: 'idea', label: 'Idea', labelZh: '想法', color: '#94a3b8' },

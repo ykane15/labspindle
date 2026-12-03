@@ -9,6 +9,15 @@ export function renderMarkdown(md: string): string {
   if (!md) return '';
   let html = escapeHtml(md);
 
+  // Whitelisted alignment wrapper: the Align toolbar buttons insert
+  // <p align="left|center|right">…</p>. escapeHtml() above escapes ALL raw
+  // HTML (security), so restore ONLY this one safe pattern — anything else
+  // stays escaped and prints literally.
+  html = html.replace(
+    /&lt;p align="(left|center|right)"&gt;([\s\S]*?)&lt;\/p&gt;/g,
+    '<p class="md-p" style="text-align:$1">$2</p>'
+  );
+
   // Code blocks (must be first to protect content)
   html = html.replace(/```([\s\S]*?)```/g, '<pre class="md-code-block"><code>$1</code></pre>');
   // Inline code

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStore } from '@/stores';
 import type { Goal } from '@/types';
 import { uid, fmtDateShort, daysUntil } from '@/lib/utils';
-import { Plus, X, Trash2, Target } from 'lucide-react';
+import { Plus, X, Trash2, Target, ClipboardList } from 'lucide-react';
 
 export function Career() {
   const goals = useStore((s) => s.goals);
@@ -15,27 +15,34 @@ export function Career() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Goal | null>(null);
 
+  const openNewGoal = () => { setEditing(null); setShowForm(true); };
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6 gap-3">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-bold text-ink-900">
-            {lang === 'zh' ? '职业发展' : 'Career Map'}
-          </h2>
-          <p className="text-sm text-ink-500 mt-1">
-            {lang === 'zh' ? '跟踪技能目标和交付成果' : 'Track skill goals and deliverables'}
-          </p>
-        </div>
-        <button onClick={() => { setEditing(null); setShowForm(true); }} className="btn-primary shrink-0">
+    <div className="fade-in">
+      <div className="flex justify-end mb-4">
+        <button onClick={openNewGoal} className="btn-primary shrink-0">
           <Plus className="w-4 h-4" />
           {lang === 'zh' ? '新目标' : 'New Goal'}
         </button>
       </div>
 
       {goals.length === 0 ? (
-        <div className="card p-8 text-center">
-          <Target className="w-10 h-10 text-spindle-400 mx-auto mb-3" />
-          <p className="text-ink-500">{lang === 'zh' ? '暂无目标。开始规划您的职业发展！' : 'No goals yet. Start planning your career growth!'}</p>
+        <div className="empty-state">
+          <div className="empty-state-icon">
+            <Target className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
+            {lang === 'zh' ? '还没有目标' : 'No goals yet'}
+          </h3>
+          <p className="text-sm mb-4 max-w-sm" style={{ color: 'var(--text-secondary)' }}>
+            {lang === 'zh'
+              ? '开始规划您的职业发展，设定第一个技能目标。'
+              : 'Start planning your career growth by adding your first skill goal.'}
+          </p>
+          <button onClick={openNewGoal} className="btn-primary">
+            <Plus className="w-4 h-4" />
+            {lang === 'zh' ? '创建第一个目标' : 'Create first goal'}
+          </button>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
@@ -47,29 +54,29 @@ export function Career() {
               <div
                 key={g.id}
                 onClick={() => { setEditing(g); setShowForm(true); }}
-                className="card p-5 hover:border-spindle-300 cursor-pointer transition-colors"
+                className="card card-hover p-5 cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2 mb-2">
-                  <h4 className="font-semibold text-ink-900">{g.skill}</h4>
+                  <h4 className="font-semibold text-base" style={{ color: 'var(--text-primary)' }}>{g.skill}</h4>
                   {g.target && d !== null && (
                     <span className={`text-xs px-2 py-0.5 rounded font-medium ${d < 0 ? 'bg-red-100 text-red-700' : d <= 7 ? 'bg-amber-50 text-amber-700' : 'bg-ink-100 text-ink-600'}`}>
                       {d < 0 ? (lang === 'zh' ? '已过期' : 'Overdue') : `${d}d`}
                     </span>
                   )}
                 </div>
-                <p className="text-sm text-ink-500 mb-3 line-clamp-2">{g.why}</p>
+                <p className="text-sm mb-3 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>{g.why}</p>
                 {totalCount > 0 && (
                   <div className="mb-2">
-                    <div className="flex items-center justify-between text-xs text-ink-500 mb-1">
+                    <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
                       <span>{lang === 'zh' ? '进度' : 'Progress'}</span>
                       <span>{doneCount}/{totalCount}</span>
                     </div>
-                    <div className="h-1.5 bg-ink-100 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-spindle-500" style={{ width: `${totalCount > 0 ? (doneCount / totalCount) * 100 : 0}%` }} />
+                    <div className="progress-bar">
+                      <div className="progress-bar-fill" style={{ width: `${totalCount > 0 ? (doneCount / totalCount) * 100 : 0}%` }} />
                     </div>
                   </div>
                 )}
-                {g.target && <p className="text-xs text-ink-400 mt-2">{lang === 'zh' ? '目标日期' : 'Target'}: {fmtDateShort(g.target)}</p>}
+                {g.target && <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>{lang === 'zh' ? '目标日期' : 'Target'}: {fmtDateShort(g.target)}</p>}
               </div>
             );
           })}
@@ -113,12 +120,12 @@ function GoalForm({ initial, onSave, onDelete, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink-950/50" onClick={onClose} />
-      <div className="relative bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-ink-900">
+      <div className="relative rounded-xl shadow-xl w-full max-w-lg p-6" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
             {initial ? (lang === 'zh' ? '编辑目标' : 'Edit Goal') : (lang === 'zh' ? '新目标' : 'New Goal')}
           </h3>
-          <button onClick={onClose} className="text-ink-400 hover:text-ink-700"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="btn-ghost p-1" aria-label={lang === 'zh' ? '关闭' : 'Close'}><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); if (f.skill.trim()) { const { id, createdAt, ...rest } = f; onSave(rest); } }}>
@@ -139,21 +146,39 @@ function GoalForm({ initial, onSave, onDelete, onClose }: {
             </div>
           </div>
 
-          <div className="mb-3">
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-sm font-medium text-ink-700">{lang === 'zh' ? '交付成果' : 'Deliverables'}</label>
-              <button type="button" onClick={addOutput} className="text-xs text-spindle-700 hover:underline">+ {lang === 'zh' ? '添加' : 'Add'}</button>
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-2">
+              <label className="label mb-0">{lang === 'zh' ? '交付成果' : 'Deliverables'}</label>
+              <button type="button" onClick={addOutput} className="btn-secondary py-1.5 px-2.5 text-xs">
+                <Plus className="w-3.5 h-3.5" />
+                {lang === 'zh' ? '添加' : 'Add'}
+              </button>
             </div>
-            {f.outputs.map((x) => (
-              <div key={x.id} className="flex gap-2 items-center mb-1">
-                <input type="checkbox" checked={x.done} onChange={() => toggleOutput(x.id)} className="w-4 h-4 accent-spindle-600 shrink-0" />
-                <input className="input" value={x.text} onChange={(e) => setOutput(x.id, e.target.value)} />
-                <button type="button" onClick={() => setF({ ...f, outputs: f.outputs.filter((y) => y.id !== x.id) })} className="text-ink-300 hover:text-red-500"><X className="w-4 h-4" /></button>
+            {f.outputs.length === 0 ? (
+              <div className="empty-state py-6">
+                <div className="empty-state-icon w-10 h-10 mb-3">
+                  <ClipboardList className="w-5 h-5" />
+                </div>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                  {lang === 'zh' ? '暂无交付成果。添加一个来跟踪进度。' : 'No deliverables yet. Add one to track progress.'}
+                </p>
+                <button type="button" onClick={addOutput} className="btn-primary mt-3">
+                  <Plus className="w-4 h-4" />
+                  {lang === 'zh' ? '添加交付成果' : 'Add deliverable'}
+                </button>
               </div>
-            ))}
+            ) : (
+              f.outputs.map((x) => (
+                <div key={x.id} className="flex gap-2 items-center mb-2">
+                  <input type="checkbox" checked={x.done} onChange={() => toggleOutput(x.id)} className="w-4 h-4 shrink-0" style={{ accentColor: 'var(--primary)' }} />
+                  <input className="input" value={x.text} onChange={(e) => setOutput(x.id, e.target.value)} />
+                  <button type="button" onClick={() => setF({ ...f, outputs: f.outputs.filter((y) => y.id !== x.id) })} className="btn-ghost p-1 text-red-600 hover:text-red-700"><X className="w-4 h-4" /></button>
+                </div>
+              ))
+            )}
           </div>
 
-          <div className="flex justify-between">
+          <div className="flex justify-between pt-2">
             {initial && onDelete ? (
               <button type="button" onClick={() => onDelete(initial.id)} className="btn-danger"><Trash2 className="w-4 h-4" /></button>
             ) : <span />}

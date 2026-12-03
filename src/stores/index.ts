@@ -7,6 +7,23 @@ import type { Project, Meeting, Goal, TimeBlock, LiteratureNote, Protocol, AppSe
 import { initDB, query, run, saveDB, toJSON, fromJSON } from '@/db';
 import { syncToDisk } from '@/db/persistence';
 
+export interface EditorTab {
+  id: string;
+  protocolId: number;
+  /** Snapshot of the protocol at the time the tab was opened. Kept so the
+   *  tab can display title/docType even if the protocol is not yet saved. */
+  protocolSnapshot: Protocol;
+  fileContent: string | null;
+  fileError: string | null;
+  dirty: boolean;
+  /** True for the pinned Library tab. */
+  isLibrary?: boolean;
+  /** True for the pinned PDF Tools tab. */
+  isPdfTools?: boolean;
+  /** True for the pinned Terminal tab. */
+  isTerminal?: boolean;
+}
+
 interface AppState {
   // Navigation
   view: ViewId;
@@ -25,9 +42,34 @@ interface AppState {
   protocols: Protocol[];
   settings: AppSettings;
 
+  // BoxOffice tabs (M5g)
+  boxOfficeTabs: EditorTab[];
+  activeBoxOfficeTabId: string | null;
+  addBoxOfficeTab: (protocol: Protocol, fileContent?: string | null, fileError?: string | null) => string;
+  activateBoxOfficeTab: (tabId: string) => void;
+  closeBoxOfficeTab: (tabId: string) => void;
+  updateBoxOfficeTabProtocol: (tabId: string, partial: Partial<Protocol>) => void;
+  setBoxOfficeTabDirty: (tabId: string, dirty: boolean) => void;
+  ensureLibraryTab: () => void;
+  ensurePdfToolsTab: () => void;
+  ensureTerminalTab: () => void;
+
   // Loading
   initialized: boolean;
+  detachedMode: boolean;
+  pendingDetachedReturn: number | null;
   init: () => Promise<void>;
+  initDetached: () => Promise<void>;
+  hydrateDetached: (payload: {
+    protocol: Protocol;
+    literature: LiteratureNote[];
+    settings: AppSettings;
+    projects: Project[];
+  }) => void;
+  setPendingDetachedReturn: (id: number | null) => void;
+  clearPendingDetachedReturn: () => void;
+  pendingFileOpen: string | null;
+  setPendingFileOpen: (path: string | null) => void;
   refresh: () => void;
 
   // Project actions
@@ -56,7 +98,8 @@ interface AppState {
   deleteLiterature: (id: number) => void;
 
   // Protocol actions
-  addProtocol: (p: Omit<Protocol, 'id' | 'createdAt'>) => void;
+  addProtocol: (p: Omit<Protocol, 'id' | 'createdAt'>) => number;
+  addFileBackedProtocol: (p: Omit<Protocol, 'id' | 'createdAt' | 'description'>, filePath: string) => number;
   updateProtocol: (id: number, p: Partial<Protocol>) => void;
   deleteProtocol: (id: number) => void;
 
@@ -71,7 +114,6 @@ const defaultSettings: AppSettings = {
   autoSync: true,
   autoBackup: true,
   backupInterval: 30,
-  zoteroPort: 23119,
   aiProvider: 'none',
   aiApiKey: '',
   aiModel: '',
@@ -87,7 +129,6 @@ function parseSettings(rows: any[]): AppSettings {
     autoSync: map.get('auto_sync') !== 'false',
     autoBackup: map.get('auto_backup') === 'true',
     backupInterval: parseInt(map.get('backup_interval') || '30', 10),
-    zoteroPort: parseInt(map.get('zotero_port') || '23119', 10),
     aiProvider: (map.get('ai_provider') as any) || 'none',
     aiApiKey: map.get('ai_api_key') || '',
     aiModel: map.get('ai_model') || '',
@@ -118,12 +159,188 @@ export const useStore = create<AppState>((set, get) => ({
   protocols: [],
   settings: defaultSettings,
   initialized: false,
+  detachedMode: false,
+  pendingDetachedReturn: null,
+  pendingFileOpen: null,
+
+  // BoxOffice tabs (M5g)
+  boxOfficeTabs: [],
+  activeBoxOfficeTabId: null,
+  addBoxOfficeTab: (protocol, fileContent = null, fileError = null) => {
+    const id = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const tab: EditorTab = {
+      id,
+      protocolId: protocol.id,
+      protocolSnapshot: protocol,
+      fileContent,
+      fileError,
+      dirty: false,
+    };
+    set((state) => ({
+      boxOfficeTabs: [...state.boxOfficeTabs, tab],
+      activeBoxOfficeTabId: id,
+    }));
+    return id;
+  },
+  activateBoxOfficeTab: (tabId) => set({ activeBoxOfficeTabId: tabId }),
+  closeBoxOfficeTab: (tabId) => {
+    set((state) => {
+      const idx = state.boxOfficeTabs.findIndex((t) => t.id === tabId);
+      const next = state.boxOfficeTabs.filter((t) => t.id !== tabId);
+      const nextActive = state.activeBoxOfficeTabId === tabId
+        ? (next[idx - 1]?.id || next[0]?.id || null)
+        : state.activeBoxOfficeTabId;
+      return { boxOfficeTabs: next, activeBoxOfficeTabId: nextActive };
+    });
+  },
+  updateBoxOfficeTabProtocol: (tabId, partial) => {
+    const state = get();
+    const tab = state.boxOfficeTabs.find((t) => t.id === tabId);
+    if (!tab) return;
+    // Persist to the database via the existing protocol action.
+    state.updateProtocol(tab.protocolId, partial);
+    const latest = get().protocols.find((p) => p.id === tab.protocolId);
+    set((s) => ({
+      boxOfficeTabs: s.boxOfficeTabs.map((t) =>
+        t.id === tabId
+          ? { ...t, protocolSnapshot: latest || t.protocolSnapshot, dirty: false }
+          : t
+      ),
+    }));
+  },
+  setBoxOfficeTabDirty: (tabId, dirty) => {
+    set((state) => {
+      const tab = state.boxOfficeTabs.find((t) => t.id === tabId);
+      // Bail out if the value is unchanged — this prevents an infinite render
+      // loop when editors report their initial clean state to a freshly created
+      // onDirtyChange callback in BoxOffice.tsx.
+      if (!tab || tab.dirty === dirty) return state;
+      return {
+        boxOfficeTabs: state.boxOfficeTabs.map((t) =>
+          t.id === tabId ? { ...t, dirty } : t
+        ),
+      };
+    });
+  },
+  ensureLibraryTab: () => {
+    set((state) => {
+      if (state.boxOfficeTabs.some((t) => t.isLibrary)) return state;
+      const libraryTab: EditorTab = {
+        id: 'library',
+        protocolId: 0,
+        protocolSnapshot: {
+          id: 0,
+          title: '',
+          description: '',
+          steps: [],
+          category: '',
+          tags: [],
+          projectId: null,
+          docType: 'markdown',
+          settings: {},
+          createdAt: '',
+        },
+        fileContent: null,
+        fileError: null,
+        dirty: false,
+        isLibrary: true,
+      };
+      return {
+        boxOfficeTabs: [libraryTab, ...state.boxOfficeTabs],
+        activeBoxOfficeTabId: state.activeBoxOfficeTabId ?? 'library',
+      };
+    });
+  },
+  ensurePdfToolsTab: () => {
+    set((state) => {
+      const existing = state.boxOfficeTabs.find((t) => t.isPdfTools);
+      if (existing) return { activeBoxOfficeTabId: existing.id };
+      const pdfTab: EditorTab = {
+        id: 'pdf-tools',
+        protocolId: 0,
+        protocolSnapshot: {
+          id: 0,
+          title: 'PDF Tools',
+          description: '',
+          steps: [],
+          category: '',
+          tags: [],
+          projectId: null,
+          docType: 'markdown',
+          settings: {},
+          createdAt: '',
+        },
+        fileContent: null,
+        fileError: null,
+        dirty: false,
+        isPdfTools: true,
+      };
+      return {
+        boxOfficeTabs: [...state.boxOfficeTabs, pdfTab],
+        activeBoxOfficeTabId: pdfTab.id,
+      };
+    });
+  },
+  ensureTerminalTab: () => {
+    set((state) => {
+      const existing = state.boxOfficeTabs.find((t) => t.isTerminal);
+      if (existing) return { activeBoxOfficeTabId: existing.id };
+      const termTab: EditorTab = {
+        id: 'terminal',
+        protocolId: 0,
+        protocolSnapshot: {
+          id: 0,
+          title: 'Terminal',
+          description: '',
+          steps: [],
+          category: '',
+          tags: [],
+          projectId: null,
+          docType: 'markdown',
+          settings: {},
+          createdAt: '',
+        },
+        fileContent: null,
+        fileError: null,
+        dirty: false,
+        isTerminal: true,
+      };
+      return {
+        boxOfficeTabs: [...state.boxOfficeTabs, termTab],
+        activeBoxOfficeTabId: termTab.id,
+      };
+    });
+  },
 
   init: async () => {
     await initDB();
     get().refresh();
     set({ initialized: true });
   },
+
+  initDetached: async () => {
+    // Detached windows must never open their own SQLite database.
+    // They receive all data from the main window via Tauri events.
+    set({ initialized: true, detachedMode: true });
+  },
+
+  hydrateDetached: ({ protocol, literature, settings, projects }) => {
+    set({
+      protocols: [protocol],
+      literature,
+      settings,
+      projects,
+      meetings: [],
+      goals: [],
+      blocks: [],
+      initialized: true,
+      detachedMode: true,
+    });
+  },
+
+  setPendingDetachedReturn: (id) => set({ pendingDetachedReturn: id }),
+  clearPendingDetachedReturn: () => set({ pendingDetachedReturn: null }),
+  setPendingFileOpen: (path) => set({ pendingFileOpen: path }),
 
   refresh: () => {
     const projRows = query('SELECT * FROM projects ORDER BY updated_at DESC');
@@ -146,7 +363,6 @@ export const useStore = create<AppState>((set, get) => ({
         parts: fromJSON(r.parts) || [],
         tags: fromJSON(r.tags) || [],
         doi: r.doi,
-        zoteroKey: r.zotero_key,
         collaborators: fromJSON(r.collaborators) || [],
         attachments: fromJSON(r.attachments) || [],
         createdAt: r.created_at,
@@ -192,7 +408,9 @@ export const useStore = create<AppState>((set, get) => ({
         abstract: r.abstract,
         notes: r.notes,
         tags: fromJSON(r.tags) || [],
+        marked: r.marked === 1 || r.marked === true,
         projectId: r.project_id,
+        pdfPath: r.pdf_path || null,
         createdAt: r.created_at,
       })),
       protocols: protRows.map((r) => ({
@@ -203,6 +421,9 @@ export const useStore = create<AppState>((set, get) => ({
         category: r.category,
         tags: fromJSON(r.tags) || [],
         projectId: r.project_id,
+        docType: r.doc_type || 'markdown',
+        settings: fromJSON(r.settings) || {},
+        filePath: r.file_path || null,
         createdAt: r.created_at,
       })),
       settings: parseSettings(settingRows),
@@ -212,9 +433,9 @@ export const useStore = create<AppState>((set, get) => ({
   addProject: (p) => {
     const now = new Date().toISOString();
     run(
-      `INSERT INTO projects (title, stage, priority, start, deadline, notes, parts, tags, doi, zotero_key, collaborators, attachments, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [p.title, p.stage, p.priority, p.start, p.deadline, p.notes, toJSON(p.parts), toJSON(p.tags || []), p.doi || null, p.zoteroKey || null, toJSON(p.collaborators || []), toJSON(p.attachments || []), now, now]
+      `INSERT INTO projects (title, stage, priority, start, deadline, notes, parts, tags, doi, collaborators, attachments, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.title, p.stage, p.priority, p.start, p.deadline, p.notes, toJSON(p.parts), toJSON(p.tags || []), p.doi || null, toJSON(p.collaborators || []), toJSON(p.attachments || []), now, now]
     );
     conditionalSync(get);
     get().refresh();
@@ -232,7 +453,6 @@ export const useStore = create<AppState>((set, get) => ({
     if (p.parts !== undefined) { fields.push('parts = ?'); values.push(toJSON(p.parts)); }
     if (p.tags !== undefined) { fields.push('tags = ?'); values.push(toJSON(p.tags)); }
     if (p.doi !== undefined) { fields.push('doi = ?'); values.push(p.doi); }
-    if (p.zoteroKey !== undefined) { fields.push('zotero_key = ?'); values.push(p.zoteroKey); }
     if (p.collaborators !== undefined) { fields.push('collaborators = ?'); values.push(toJSON(p.collaborators)); }
     if (p.attachments !== undefined) { fields.push('attachments = ?'); values.push(toJSON(p.attachments)); }
     fields.push('updated_at = ?');
@@ -347,9 +567,9 @@ export const useStore = create<AppState>((set, get) => ({
   addLiterature: (l) => {
     const now = new Date().toISOString();
     run(
-      `INSERT INTO literature_notes (doi, title, authors, journal, year, abstract, notes, tags, project_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [l.doi, l.title, l.authors, l.journal, l.year, l.abstract, l.notes, toJSON(l.tags), l.projectId, now]
+      `INSERT INTO literature_notes (doi, title, authors, journal, year, abstract, notes, tags, marked, project_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [l.doi, l.title, l.authors, l.journal, l.year, l.abstract, l.notes, toJSON(l.tags), l.marked ? 1 : 0, l.projectId, now]
     );
     conditionalSync(get);
     get().refresh();
@@ -366,7 +586,9 @@ export const useStore = create<AppState>((set, get) => ({
     if (l.abstract !== undefined) { fields.push('abstract = ?'); values.push(l.abstract); }
     if (l.notes !== undefined) { fields.push('notes = ?'); values.push(l.notes); }
     if (l.tags !== undefined) { fields.push('tags = ?'); values.push(toJSON(l.tags)); }
+    if (l.marked !== undefined) { fields.push('marked = ?'); values.push(l.marked ? 1 : 0); }
     if (l.projectId !== undefined) { fields.push('project_id = ?'); values.push(l.projectId); }
+    if (l.pdfPath !== undefined) { fields.push('pdf_path = ?'); values.push(l.pdfPath); }
     values.push(id);
     run(`UPDATE literature_notes SET ${fields.join(', ')} WHERE id = ?`, values);
     conditionalSync(get);
@@ -382,12 +604,27 @@ export const useStore = create<AppState>((set, get) => ({
   addProtocol: (p) => {
     const now = new Date().toISOString();
     run(
-      `INSERT INTO protocols (title, description, steps, category, tags, project_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [p.title, p.description, toJSON(p.steps), p.category, toJSON(p.tags), p.projectId, now]
+      `INSERT INTO protocols (title, description, steps, category, tags, project_id, doc_type, settings, file_path, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.title, p.description, toJSON(p.steps), p.category, toJSON(p.tags), p.projectId, p.docType || 'markdown', toJSON(p.settings || {}), p.filePath || null, now]
     );
+    const newId = Number(query('SELECT last_insert_rowid() AS id')[0]?.id);
     conditionalSync(get);
     get().refresh();
+    return newId;
+  },
+
+  addFileBackedProtocol: (p, filePath) => {
+    const now = new Date().toISOString();
+    run(
+      `INSERT INTO protocols (title, description, steps, category, tags, project_id, doc_type, settings, file_path, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.title, '', toJSON(p.steps || []), p.category || '', toJSON(p.tags || []), p.projectId || null, p.docType || 'markdown', toJSON(p.settings || {}), filePath, now]
+    );
+    const newId = Number(query('SELECT last_insert_rowid() AS id')[0]?.id);
+    conditionalSync(get);
+    get().refresh();
+    return newId;
   },
 
   updateProtocol: (id, p) => {
@@ -399,16 +636,36 @@ export const useStore = create<AppState>((set, get) => ({
     if (p.category !== undefined) { fields.push('category = ?'); values.push(p.category); }
     if (p.tags !== undefined) { fields.push('tags = ?'); values.push(toJSON(p.tags)); }
     if (p.projectId !== undefined) { fields.push('project_id = ?'); values.push(p.projectId); }
+    if (p.docType !== undefined) { fields.push('doc_type = ?'); values.push(p.docType); }
+    if (p.settings !== undefined) { fields.push('settings = ?'); values.push(toJSON(p.settings)); }
+    if (p.filePath !== undefined) { fields.push('file_path = ?'); values.push(p.filePath); }
     values.push(id);
     run(`UPDATE protocols SET ${fields.join(', ')} WHERE id = ?`, values);
     conditionalSync(get);
     get().refresh();
+    // Keep open BoxOffice tab snapshots in sync with the underlying protocol.
+    const latest = get().protocols.find((proto) => proto.id === id);
+    if (latest) {
+      set((state) => ({
+        boxOfficeTabs: state.boxOfficeTabs.map((t) =>
+          t.protocolId === id ? { ...t, protocolSnapshot: latest } : t
+        ),
+      }));
+    }
   },
 
   deleteProtocol: (id) => {
     run('DELETE FROM protocols WHERE id = ?', [id]);
     conditionalSync(get);
     get().refresh();
+    // Close any open BoxOffice tabs for this protocol.
+    set((state) => ({
+      boxOfficeTabs: state.boxOfficeTabs.filter((t) => t.protocolId !== id),
+      activeBoxOfficeTabId: state.activeBoxOfficeTabId &&
+        state.boxOfficeTabs.some((t) => t.id === state.activeBoxOfficeTabId && t.protocolId !== id)
+        ? state.activeBoxOfficeTabId
+        : 'library',
+    }));
   },
 
   updateSettings: (s) => {

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useStore } from '@/stores';
 import type { Meeting } from '@/types';
 import { uid, fmtDateShort, countdownBadge } from '@/lib/utils';
-import { Plus, X, Trash2 } from 'lucide-react';
+import { Plus, X, Trash2, Calendar, ListTodo, CheckSquare, Brain } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { getActiveAIProvider } from '@/lib/ai/storage';
 
 export function Meetings() {
   const meetings = useStore((s) => s.meetings);
@@ -14,6 +16,31 @@ export function Meetings() {
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Meeting | null>(null);
+  const navigate = useNavigate();
+
+  /** Attach a meeting to the AI chat (no auto prompt). */
+  const askAIAboutMeeting = (m: Meeting, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const agendaText = m.agenda.map((a) => `- [${a.done ? 'x' : ' '}] ${a.text}`).join('\n');
+    const actionsText = m.actions.map((a) => `- [${a.done ? 'x' : ' '}] ${a.text}`).join('\n');
+    navigate('/ai', {
+      state: {
+        attach: {
+          title: `${m.person} · ${m.date}`,
+          meta: lang === 'zh'
+            ? `会议：与 ${m.person}（${m.date}${m.time ? ` ${m.time}` : ''}）`
+            : `Meeting with ${m.person} (${m.date}${m.time ? ` ${m.time}` : ''})`,
+          text: [
+            agendaText ? `${lang === 'zh' ? '议程：' : 'Agenda:'}\n${agendaText}` : '',
+            m.notes ? `${lang === 'zh' ? '笔记：' : 'Notes:'}\n${m.notes}` : '',
+            actionsText ? `${lang === 'zh' ? '行动项：' : 'Action items:'}\n${actionsText}` : '',
+          ].filter(Boolean).join('\n\n'),
+          usedPdf: true,
+          kind: 'meeting',
+        },
+      },
+    });
+  };
 
   const sorted = [...meetings].sort((a, b) => {
     const da = `${a.date}T${a.time || '00:00'}`;
@@ -21,65 +48,83 @@ export function Meetings() {
     return da.localeCompare(db);
   });
 
+  const openNew = () => {
+    setEditing(null);
+    setShowForm(true);
+  };
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6 gap-3">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-bold text-ink-900">
-            {lang === 'zh' ? '会议' : 'Meetings'}
-          </h2>
-          <p className="text-sm text-ink-500 mt-1">
-            {lang === 'zh' ? '跟踪会议、议程和行动项' : 'Track meetings, agendas, and action items'}
-          </p>
-        </div>
-        <button onClick={() => { setEditing(null); setShowForm(true); }} className="btn-primary shrink-0">
+    <div className="fade-in">
+      <div className="flex justify-end mb-4">
+        <button onClick={openNew} className="btn-primary shrink-0">
           <Plus className="w-4 h-4" />
           {lang === 'zh' ? '新会议' : 'New Meeting'}
         </button>
       </div>
 
       {sorted.length === 0 ? (
-        <div className="card p-8 text-center">
-          <p className="text-ink-500">{lang === 'zh' ? '暂无会议记录' : 'No meetings yet'}</p>
+        <div className="empty-state">
+          <div className="empty-state-icon">
+            <Calendar className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1">
+            {lang === 'zh' ? '暂无会议记录' : 'No meetings yet'}
+          </h3>
+          <p className="text-sm text-[var(--text-secondary)] mb-4">
+            {lang === 'zh' ? '点击上方按钮创建您的第一个会议。' : 'Click the button above to create your first meeting.'}
+          </p>
+          <button onClick={openNew} className="btn-primary">
+            <Plus className="w-4 h-4" />
+            {lang === 'zh' ? '新会议' : 'New Meeting'}
+          </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {sorted.map((m) => {
             const badge = countdownBadge(m.date);
             return (
               <div
                 key={m.id}
                 onClick={() => { setEditing(m); setShowForm(true); }}
-                className="card p-4 hover:border-spindle-300 cursor-pointer transition-colors"
+                className="card card-hover p-4 cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <h4 className="font-semibold text-ink-900">{m.person}</h4>
+                      <h4 className="font-semibold text-[var(--text-primary)]">{m.person}</h4>
                       {badge.text && (
                         <span className={`badge text-[10px] ${badge.cls}`}>{badge.text}</span>
                       )}
                     </div>
-                    <p className="text-xs text-ink-500">
+                    <p className="text-xs text-[var(--text-muted)]">
                       {fmtDateShort(m.date)} {m.time && `· ${m.time}`}
                       {m.reminder !== 'none' && ` · ⏰ ${m.reminder}`}
                     </p>
                     {m.agenda.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
+                      <div className="mt-3 flex flex-wrap gap-1.5">
                         {m.agenda.slice(0, 3).map((a, i) => (
                           <span key={i} className={`text-[11px] px-2 py-0.5 rounded ${a.done ? 'bg-ink-100 text-ink-400 line-through' : 'bg-spindle-50 text-spindle-700'}`}>
                             {a.text || `Item ${i + 1}`}
                           </span>
                         ))}
                         {m.agenda.length > 3 && (
-                          <span className="text-[11px] text-ink-400">+{m.agenda.length - 3}</span>
+                          <span className="text-[11px] text-[var(--text-muted)]">+{m.agenda.length - 3}</span>
                         )}
                       </div>
                     )}
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                    {getActiveAIProvider() && (
+                      <button
+                        onClick={(e) => askAIAboutMeeting(m, e)}
+                        className="p-1.5 rounded-md hover:bg-[var(--bg-elevated)] text-ink-300 hover:text-spindle-600"
+                        title={lang === 'zh' ? '就此次会议向 AI 提问' : 'Ask AI about this meeting'}
+                      >
+                        <Brain className="w-4 h-4" />
+                      </button>
+                    )}
                     {m.actions.filter((a) => !a.done).length > 0 && (
-                      <span className="text-xs text-amber-600 font-medium">
+                      <span className="text-xs font-medium text-[var(--primary)]">
                         {m.actions.filter((a) => !a.done).length} {lang === 'zh' ? '待办' : 'open'}
                       </span>
                     )}
@@ -142,19 +187,23 @@ function MeetingForm({ initial, onSave, onDelete, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink-950/50" onClick={onClose} />
-      <div className="relative bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-ink-900">
+      <div className="relative card w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
             {initial ? (lang === 'zh' ? '编辑会议' : 'Edit Meeting') : (lang === 'zh' ? '新建会议' : 'New Meeting')}
           </h3>
-          <button onClick={onClose} className="text-ink-400 hover:text-ink-700"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="btn-ghost p-1">
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <form onSubmit={(e) => { e.preventDefault(); if (f.person.trim()) { const { id, createdAt, ...rest } = f; onSave(rest); } }}>
-          <label className="label">{lang === 'zh' ? '与会人' : 'Person'} *</label>
-          <input autoFocus className="input mb-3" value={f.person} onChange={(e) => setF({ ...f, person: e.target.value })} />
+        <form onSubmit={(e) => { e.preventDefault(); if (f.person.trim()) { const { id, createdAt, ...rest } = f; onSave(rest); } }} className="space-y-4">
+          <div>
+            <label className="label">{lang === 'zh' ? '与会人' : 'Person'} *</label>
+            <input autoFocus className="input" value={f.person} onChange={(e) => setF({ ...f, person: e.target.value })} />
+          </div>
 
-          <div className="grid grid-cols-3 gap-3 mb-3">
+          <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="label">{lang === 'zh' ? '日期' : 'Date'}</label>
               <input type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
@@ -174,38 +223,80 @@ function MeetingForm({ initial, onSave, onDelete, onClose }: {
             </div>
           </div>
 
-          <div className="mb-3">
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-sm font-medium text-ink-700">{lang === 'zh' ? '议程' : 'Agenda'}</label>
-              <button type="button" onClick={addAgenda} className="text-xs text-spindle-700 hover:underline">+ {lang === 'zh' ? '添加' : 'Add'}</button>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="label mb-0">{lang === 'zh' ? '议程' : 'Agenda'}</label>
+              <button type="button" onClick={addAgenda} className="btn-secondary text-xs py-1.5 px-2.5">
+                <Plus className="w-3.5 h-3.5" />
+                {lang === 'zh' ? '添加' : 'Add'}
+              </button>
             </div>
-            {f.agenda.map((x) => (
-              <div key={x.id} className="flex gap-2 items-center mb-1">
-                <input type="checkbox" checked={x.done} onChange={() => toggleAgenda(x.id)} className="w-4 h-4 accent-spindle-600 shrink-0" />
-                <input className="input" value={x.text} onChange={(e) => setAgenda(x.id, e.target.value)} />
-                <button type="button" onClick={() => setF({ ...f, agenda: f.agenda.filter((y) => y.id !== x.id) })} className="text-ink-300 hover:text-red-500"><X className="w-4 h-4" /></button>
+            {f.agenda.length === 0 ? (
+              <div className="empty-state py-6 px-4 my-2">
+                <div className="empty-state-icon w-10 h-10">
+                  <ListTodo className="w-5 h-5" />
+                </div>
+                <p className="text-sm text-[var(--text-secondary)] mb-3">
+                  {lang === 'zh' ? '暂无议程项目' : 'No agenda items yet'}
+                </p>
+                <button type="button" onClick={addAgenda} className="btn-primary">
+                  <Plus className="w-4 h-4" />
+                  {lang === 'zh' ? '添加议程' : 'Add Agenda'}
+                </button>
               </div>
-            ))}
+            ) : (
+              f.agenda.map((x) => (
+                <div key={x.id} className="flex gap-2 items-center mb-2">
+                  <input type="checkbox" checked={x.done} onChange={() => toggleAgenda(x.id)} className="w-4 h-4 accent-spindle-600 shrink-0" />
+                  <input className="input" value={x.text} onChange={(e) => setAgenda(x.id, e.target.value)} />
+                  <button type="button" onClick={() => setF({ ...f, agenda: f.agenda.filter((y) => y.id !== x.id) })} className="btn-ghost p-1 text-ink-400 hover:text-red-500">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
           </div>
 
-          <div className="mb-3">
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-sm font-medium text-ink-700">{lang === 'zh' ? '行动项' : 'Action Items'}</label>
-              <button type="button" onClick={addAction} className="text-xs text-spindle-700 hover:underline">+ {lang === 'zh' ? '添加' : 'Add'}</button>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="label mb-0">{lang === 'zh' ? '行动项' : 'Action Items'}</label>
+              <button type="button" onClick={addAction} className="btn-secondary text-xs py-1.5 px-2.5">
+                <Plus className="w-3.5 h-3.5" />
+                {lang === 'zh' ? '添加' : 'Add'}
+              </button>
             </div>
-            {f.actions.map((x) => (
-              <div key={x.id} className="flex gap-2 items-center mb-1">
-                <input type="checkbox" checked={x.done} onChange={() => toggleAction(x.id)} className="w-4 h-4 accent-spindle-600 shrink-0" />
-                <input className="input" value={x.text} onChange={(e) => setAction(x.id, e.target.value)} />
-                <button type="button" onClick={() => setF({ ...f, actions: f.actions.filter((y) => y.id !== x.id) })} className="text-ink-300 hover:text-red-500"><X className="w-4 h-4" /></button>
+            {f.actions.length === 0 ? (
+              <div className="empty-state py-6 px-4 my-2">
+                <div className="empty-state-icon w-10 h-10">
+                  <CheckSquare className="w-5 h-5" />
+                </div>
+                <p className="text-sm text-[var(--text-secondary)] mb-3">
+                  {lang === 'zh' ? '暂无行动项' : 'No action items yet'}
+                </p>
+                <button type="button" onClick={addAction} className="btn-primary">
+                  <Plus className="w-4 h-4" />
+                  {lang === 'zh' ? '添加行动项' : 'Add Action'}
+                </button>
               </div>
-            ))}
+            ) : (
+              f.actions.map((x) => (
+                <div key={x.id} className="flex gap-2 items-center mb-2">
+                  <input type="checkbox" checked={x.done} onChange={() => toggleAction(x.id)} className="w-4 h-4 accent-spindle-600 shrink-0" />
+                  <input className="input" value={x.text} onChange={(e) => setAction(x.id, e.target.value)} />
+                  <button type="button" onClick={() => setF({ ...f, actions: f.actions.filter((y) => y.id !== x.id) })} className="btn-ghost p-1 text-ink-400 hover:text-red-500">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
+            )}
           </div>
 
-          <label className="label">{lang === 'zh' ? '笔记' : 'Notes'}</label>
-          <textarea rows={3} className="textarea mb-4" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+          <div>
+            <label className="label">{lang === 'zh' ? '笔记' : 'Notes'}</label>
+            <textarea rows={3} className="textarea" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+          </div>
 
-          <div className="flex justify-between">
+          <div className="flex justify-between pt-2">
             {initial && onDelete ? (
               <button type="button" onClick={() => onDelete(initial.id)} className="btn-danger"><Trash2 className="w-4 h-4" /></button>
             ) : <span />}

@@ -24,7 +24,6 @@ const MIGRATIONS = [
     parts TEXT NOT NULL DEFAULT '[]',
     tags TEXT NOT NULL DEFAULT '[]',
     doi TEXT,
-    zotero_key TEXT,
     collaborators TEXT NOT NULL DEFAULT '[]',
     attachments TEXT NOT NULL DEFAULT '[]',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -100,11 +99,54 @@ const MIGRATIONS = [
     ('notifications', 'true'),
     ('auto_backup', 'true'),
     ('backup_interval', '30'),
-    ('zotero_port', '23119'),
     ('ai_provider', 'none'),
     ('ai_api_key', ''),
     ('ai_model', ''),
     ('ai_ollama_url', 'http://localhost:11434');
+  `,
+  // v2: Multi-format documents (BoxOffice) — every protocol row gains a
+  // document type: 'markdown' | 'word' | 'text' | 'python' | 'code' | ...
+  `
+  ALTER TABLE protocols ADD COLUMN doc_type TEXT NOT NULL DEFAULT 'markdown';
+  `,
+  // v3: Literature marking — star/flag papers for filtering and export
+  `
+  ALTER TABLE literature_notes ADD COLUMN marked INTEGER NOT NULL DEFAULT 0;
+  `,
+  // v4: Per-document settings (e.g., citation style) for BoxOffice documents
+  `
+  ALTER TABLE protocols ADD COLUMN settings TEXT NOT NULL DEFAULT '{}';
+  `,
+  // v5: File-backed BoxOffice documents store their on-disk path here
+  `
+  ALTER TABLE protocols ADD COLUMN file_path TEXT;
+  `,
+  // v6: AI provider configuration and chat conversations
+  `
+  CREATE TABLE IF NOT EXISTS ai_providers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL,
+    api_key TEXT NOT NULL DEFAULT '',
+    base_url TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    mode TEXT NOT NULL DEFAULT 'chat',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS ai_conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id INTEGER,
+    title TEXT NOT NULL DEFAULT '',
+    messages TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  `,
+  // v7: Literature PDF attachments — absolute path to the stored PDF copy
+  `
+  ALTER TABLE literature_notes ADD COLUMN pdf_path TEXT;
   `,
 ];
 
@@ -123,15 +165,25 @@ export async function initDB(): Promise<void> {
       const uint8Array = new Uint8Array(JSON.parse(saved));
       db = new SQL.Database(uint8Array);
     } catch {
+      // The existing payload could not be parsed. Preserve a copy under a
+      // recovery key so the data is not silently destroyed when the fresh
+      // database is saved below; surface the problem for support.
+      localStorage.setItem(`${DB_KEY}_corrupt_${Date.now()}`, saved);
+      console.error('LabSpindle: existing database payload could not be parsed. A copy was preserved under a recovery key and a new database was started.');
       db = new SQL.Database();
     }
   } else {
     db = new SQL.Database();
   }
 
-  // Run migrations
+  // Run migrations (idempotent: v2+ uses ALTER TABLE, which throws if the
+  // column already exists — safe to ignore and continue)
   for (const migration of MIGRATIONS) {
-    db.run(migration);
+    try {
+      db.run(migration);
+    } catch (err) {
+      console.warn('Migration skipped (already applied?):', err);
+    }
   }
 
   await saveDB();
@@ -154,9 +206,10 @@ export function run(sql: string, params?: any[]): void {
   database.run(sql, params);
 }
 
-export function query(sql: string, _params?: any[]): any[] {
+export function query(sql: string, params?: any[]): any[] {
   const database = getDB();
   const stmt = database.prepare(sql);
+  if (params && params.length > 0) stmt.bind(params);
   const results: any[] = [];
   while (stmt.step()) {
     results.push(stmt.getAsObject());
@@ -200,7 +253,11 @@ export async function resetDB(): Promise<void> {
   if (db) db.close();
   db = new SQL.Database();
   for (const migration of MIGRATIONS) {
-    db.run(migration);
+    try {
+      db.run(migration);
+    } catch (err) {
+      console.warn('Migration skipped (already applied?):', err);
+    }
   }
   await saveDB();
 }

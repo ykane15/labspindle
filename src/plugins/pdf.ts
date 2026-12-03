@@ -4,6 +4,8 @@
 // Publisher PDFs tested: PLOS (works), arXiv (works), Nature (auth required)
 // =====================================================================
 
+import { isTauri, openExternal } from '@/lib/tauri';
+
 export interface PdfResult {
   found: boolean;
   url?: string;
@@ -35,12 +37,12 @@ function guessPublisherPdfUrl(doi: string): string | null {
     return `https://onlinelibrary.wiley.com/doi/pdf/${encodeURIComponent(doi)}`;
   }
 
-  // Springer / Nature Open Choice
-  if (lower.startsWith('10.1007/') || lower.startsWith('10.1038/')) {
-    const suffix = doi.split('/').slice(1).join('/');
-    if (lower.startsWith('10.1038/')) {
-      return `https://www.nature.com/articles/${suffix}.pdf`;
-    }
+  // Springer Open Choice (10.1007 serves real PDFs for OA).
+  // NOTE: Nature (10.1038) is deliberately NOT guessed — a fabricated
+  // /articles/<id>.pdf URL 403s on paywalled papers. Unpaywall/Europe PMC
+  // below decide whether an OA PDF exists; otherwise the user lands on the
+  // publisher page via the DOI resolver.
+  if (lower.startsWith('10.1007/')) {
     return `https://link.springer.com/content/pdf/${encodeURIComponent(doi)}.pdf`;
   }
 
@@ -128,6 +130,10 @@ export async function findOpenAccessPdf(doi: string): Promise<PdfResult> {
           };
         }
       }
+      // If no PDF but has landing page, return that
+      if (loc?.url) {
+        return { found: true, url: loc.url, isDirectPdf: false, title: data.title, source: 'Unpaywall (landing)' };
+      }
     }
   } catch {
     // Unpaywall failed
@@ -148,10 +154,28 @@ export async function findOpenAccessPdf(doi: string): Promise<PdfResult> {
 
 /**
  * Open a PDF in the browser reliably.
- * Opens a blank tab IMMEDIATELY (synchronously, while user gesture is active),
- * then navigates it to the PDF URL once found.
+ * - Inside the Tauri desktop app: resolve the best URL (direct OA PDF if
+ *   available, otherwise the publisher landing page) and open it in the
+ *   SYSTEM browser via the shell plugin. `window.open` is unreliable in a
+ *   Tauri WebView, so we avoid it entirely here.
+ * - In a regular browser: open a blank tab IMMEDIATELY (synchronously, while
+ *   the user gesture is active), then navigate it to the PDF URL once found.
  */
 export function openPdfInBrowser(doi: string, title: string, lang: 'en' | 'zh') {
+  const cleanDoi = doi.trim();
+
+  if (isTauri()) {
+    findOpenAccessPdf(cleanDoi)
+      .then((result) => {
+        const url = result.found && result.url
+          ? result.url
+          : `https://doi.org/${encodeURIComponent(cleanDoi)}`;
+        return openExternal(url);
+      })
+      .catch(() => openExternal(`https://doi.org/${encodeURIComponent(cleanDoi)}`));
+    return;
+  }
+
   const win = window.open('about:blank', '_blank');
   if (!win) {
     alert(lang === 'zh' ? '弹窗被阻止，请允许本网站打开新窗口。' : 'Popup blocked. Please allow this site to open new windows.');
@@ -218,7 +242,7 @@ export function openPdfInBrowser(doi: string, title: string, lang: 'en' | 'zh') 
  * Try to download the PDF as a file.
  * Strategy:
  * 1. Try fetch() normally (works for CORS-friendly hosts like arXiv, PLOS)
- * 2. If CORS blocks, fall back to <a download> tag (browser handles it)
+ * 2. If CORS blocks, try Tauri shell open() to let the system browser handle it
  * 3. Returns true if we triggered a download/open action
  */
 export async function downloadPdf(doi: string, title: string, _lang: 'en' | 'zh'): Promise<boolean> {
@@ -233,23 +257,31 @@ export async function downloadPdf(doi: string, title: string, _lang: 'en' | 'zh'
     // For direct PDFs, try fetch first (best for arXiv, Europe PMC, PLOS)
     if (result.isDirectPdf) {
       try {
-        const res = await fetch(result.url);
-        if (res.ok) {
-          const blob = await res.blob();
-          if (blob.size > 0) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            return true;
-          }
+        const res = await fetch(result.url, { method: 'GET', mode: 'no-cors' });
+        // With no-cors we can't read the response, but if it doesn't throw, try blob
+        const blob = await res.blob();
+        if (blob.size > 1000) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          return true;
         }
       } catch {
-        // CORS blocked — fall through to link method
+        // CORS blocked or empty response — fall through
+      }
+
+      // Try Tauri shell open (bypasses CORS, opens in system browser which handles download)
+      try {
+        const { open } = await import('@tauri-apps/plugin-shell');
+        await open(result.url);
+        return true;
+      } catch {
+        // Not in Tauri or shell failed — fall through to link method
       }
 
       // Fallback: let browser handle the PDF URL natively
@@ -263,6 +295,7 @@ export async function downloadPdf(doi: string, title: string, _lang: 'en' | 'zh'
       return true;
     }
 
+    // Not a direct PDF — open publisher page
     return false;
   } catch {
     return false;

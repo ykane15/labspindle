@@ -14,10 +14,8 @@ export interface LiteratureMeta {
 function stripJatsXml(xml: string): string {
   if (!xml) return '';
   let text = xml;
-  // Remove JATS namespaced tags like <jats:p>, <jats:sec>, <jats:title>
   text = text.replace(/<[\w:]+[^>]*>/g, ' ');
   text = text.replace(/<\/[\w:]+[^>]*>/g, ' ');
-  // Decode common HTML/XML entities
   text = text.replace(/&lt;/g, '<');
   text = text.replace(/&gt;/g, '>');
   text = text.replace(/&amp;/g, '&');
@@ -34,16 +32,42 @@ function stripJatsXml(xml: string): string {
   return text;
 }
 
+function parseAuthorName(name: string): { family: string; given: string; norm: string } {
+  const norm = name.toLowerCase().replace(/[.\-']/g, ' ').replace(/\s+/g, ' ').trim();
+  const parts = norm.split(' ').filter(Boolean);
+  const family = parts[parts.length - 1] || '';
+  const given = parts.slice(0, -1).join(' ');
+  return { family, given, norm };
+}
+
+/**
+ * Remove duplicate authors. Besides exact matches, this catches the same
+ * person listed with different name granularity (e.g. "J Smith" vs
+ * "John Smith" vs "John A Smith"), which is common in CrossRef records for
+ * large collaborations. When duplicates are found, the most complete
+ * (longest) rendering is kept. Distinct people who merely share a surname
+ * and initial are NOT merged unless one given name is a prefix of the other.
+ */
 function dedupeAuthors(authorsStr: string): string {
   if (!authorsStr) return '';
   const authors = authorsStr.split(',').map(a => a.trim()).filter(Boolean);
-  const seen = new Set<string>();
   const unique: string[] = [];
   for (const a of authors) {
-    const key = a.toLowerCase().replace(/\s+/g, ' ');
-    if (!seen.has(key)) {
-      seen.add(key);
+    const pa = parseAuthorName(a);
+    let dupIdx = -1;
+    for (let i = 0; i < unique.length; i++) {
+      const pu = parseAuthorName(unique[i]);
+      if (pa.norm === pu.norm) { dupIdx = i; break; }
+      if (pa.family && pa.family === pu.family && pa.given && pu.given) {
+        const sameInitial = pa.given[0] === pu.given[0];
+        const prefixOverlap = pa.given.startsWith(pu.given) || pu.given.startsWith(pa.given);
+        if (sameInitial && prefixOverlap) { dupIdx = i; break; }
+      }
+    }
+    if (dupIdx === -1) {
       unique.push(a);
+    } else if (a.length > unique[dupIdx].length) {
+      unique[dupIdx] = a; // keep the more complete variant
     }
   }
   return unique.join(', ');
@@ -59,8 +83,6 @@ async function fetchCrossRef(doi: string): Promise<Partial<LiteratureMeta>> {
     .filter(Boolean)
     .join(', ') || '';
   const authors = dedupeAuthors(rawAuthors);
-
-  // CrossRef abstract is often JATS XML; try to clean it
   let abstract = stripJatsXml(work.abstract || '');
 
   return {
@@ -85,7 +107,6 @@ async function fetchOpenAlexAbstract(doi: string): Promise<string> {
     const res = await fetch(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}`);
     if (!res.ok) return '';
     const data = await res.json();
-    // OpenAlex stores abstract as inverted index: {word: [positions]}
     const inv = data.abstract_inverted_index;
     if (inv && typeof inv === 'object') {
       let maxPos = 0;
@@ -98,7 +119,12 @@ async function fetchOpenAlexAbstract(doi: string): Promise<string> {
           words[p] = word;
         }
       }
-      return words.join(' ').replace(/\s+/g, ' ').trim();
+      // Holes in the inverted index (rare) become empty slots; collapse them
+      // and strip any orphaned leading punctuation they leave behind.
+      return words.map((w) => w || '').join(' ')
+        .replace(/\s+/g, ' ')
+        .replace(/^\s*[.,;:]\s*/, '')
+        .trim();
     }
     return '';
   } catch {
@@ -109,34 +135,40 @@ async function fetchOpenAlexAbstract(doi: string): Promise<string> {
 export async function fetchLiteratureMeta(doi: string): Promise<LiteratureMeta> {
   const cleanDoi = doi.trim();
 
-  // 1. CrossRef for all metadata (reliable)
+  // 1. CrossRef for metadata (title, authors, journal, year — reliable)
   const cr = await fetchCrossRef(cleanDoi);
   if (!cr.title) {
     throw new Error('DOI not found on CrossRef');
   }
 
-  // 2. If CrossRef has no abstract, try Semantic Scholar
-  let abstract = cr.abstract || '';
-  if (!abstract || abstract.length < 30) {
-    try {
-      const s2Abstract = await fetchSemanticScholarAbstract(cleanDoi);
-      if (s2Abstract && s2Abstract.length > abstract.length) {
-        abstract = s2Abstract;
-      }
-    } catch {
-      // S2 failed
+  // 2. Abstract: try Semantic Scholar FIRST (best quality, clean text)
+  let abstract = '';
+  try {
+    const s2Abstract = await fetchSemanticScholarAbstract(cleanDoi);
+    if (s2Abstract && s2Abstract.length > 30) {
+      abstract = s2Abstract;
     }
+  } catch {
+    // S2 failed
   }
 
-  // 3. If still no abstract, try OpenAlex as final fallback
+  // 3. If S2 has no abstract, try OpenAlex
   if (!abstract || abstract.length < 30) {
     try {
       const oaAbstract = await fetchOpenAlexAbstract(cleanDoi);
-      if (oaAbstract && oaAbstract.length > (abstract?.length || 0)) {
+      if (oaAbstract && oaAbstract.length > 30) {
         abstract = oaAbstract;
       }
     } catch {
       // OpenAlex failed
+    }
+  }
+
+  // 4. Last resort: CrossRef abstract (often JATS XML, may contain intro text)
+  if (!abstract || abstract.length < 30) {
+    const crAbstract = cr.abstract || '';
+    if (crAbstract.length > 30) {
+      abstract = crAbstract;
     }
   }
 

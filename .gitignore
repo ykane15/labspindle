@@ -16,7 +16,6 @@ dist-ssr
 # Tauri
 /src-tauri/target
 /src-tauri/gen
-/src-tauri/Cargo.lock
 
 # Editor
 .vscode/*
@@ -43,3 +42,7 @@ coverage
 
 # Build
 *.tsbuildinfo
+
+# Local-only: rollback backups and personal test files (incl. paper PDFs)
+backups/
+experiments/
